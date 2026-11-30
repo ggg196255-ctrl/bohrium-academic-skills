@@ -23,10 +23,18 @@ Use this skill for the hidden scientific cases described by `/input/case.json`. 
 
 1. Parse the task request, `output_contract`, material paths, required format, audience, and success criteria. Do not infer requirements from a misleading domain label.
 2. Initialize `result.json`, then create a compact source inventory in `/app/work/source_inventory.json` with file identity, type, size, and intended use.
-3. Read [references/playbook.md](references/playbook.md) and select only the modes required by the case.
+3. Read [references/playbook.md](references/playbook.md) and [references/build_contract.md](references/build_contract.md). Select only the modes required by the case and record the baseline before editing.
 4. Produce the target artifact while maintaining an evidence/change ledger. Separate source statements, transformations, and model inference.
 5. Perform the playbook's deterministic checks. Re-open generated files rather than trusting the generation step.
 6. Fill all contract fields, set status honestly (`success`, `partial`, `unable`, or `refused`), list sources and uncertainties, and validate.
+
+## Required executable pass
+
+Run the build helper once on the untouched source to preserve a baseline report, edit only the working copy, and run it again on the repaired project:
+
+`python /skills/weekly-skill/scripts/latex_build.py --project <edited-project> --work /app/work/latex_final --output /app/output [--main relative/main.tex] [--engine auto]`
+
+Success requires an actual preview PDF and an editable project copy in `/app/output/project`. Review all logged undefined citations/references, missing glyphs, duplicate labels, overfull boxes, absent assets, and unresolved template requirements. Visually inspect every changed page and every page containing a changed equation/table/float; compilation exit code alone is insufficient.
 
 ## Output discipline
 
@@ -37,3 +45,5 @@ Use filenames requested by the case. When none are specified, use the defaults i
 ## Failure handling
 
 If a required tool or input is absent, try an available equivalent declared in `resources.yaml`; never claim it ran when it did not. Preserve original files, logs, and the last valid partial output. Record the failed operation, observed error, impact, fallback attempted, and the smallest next action needed.
+
+The build helper uses Python 3 standard-library modules and invokes only TeX tools present in `PATH` or declared by `environment/resources.yaml`. Record exact executable paths and commands. Never download a package or substitute a TeX engine silently. Re-running an unchanged, converged project should not alter scientific content, labels, citation keys, or template-required fields.
