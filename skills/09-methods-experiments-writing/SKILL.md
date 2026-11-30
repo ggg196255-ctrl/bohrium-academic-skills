@@ -23,7 +23,7 @@ Use this skill for the hidden scientific cases described by `/input/case.json`. 
 
 1. Parse the task request, `output_contract`, material paths, required format, audience, and success criteria. Do not infer requirements from a misleading domain label.
 2. Initialize `result.json`, then create a compact source inventory in `/app/work/source_inventory.json` with file identity, type, size, and intended use.
-3. Read [references/playbook.md](references/playbook.md) and select only the modes required by the case.
+3. Read [references/playbook.md](references/playbook.md) and instantiate the reusable [references/templates.md](references/templates.md) schema. Select only the sections required by the case, but keep all coverage rows so missingness remains explicit.
 4. Produce the target artifact while maintaining an evidence/change ledger. Separate source statements, transformations, and model inference.
 5. Perform the playbook's deterministic checks. Re-open generated files rather than trusting the generation step.
 6. Fill all contract fields, set status honestly (`success`, `partial`, `unable`, or `refused`), list sources and uncertainties, and validate.
@@ -45,6 +45,10 @@ Use filenames requested by the case. When none are specified, use the defaults i
 ## Failure handling
 
 If a required tool or input is absent, try an available equivalent declared in `resources.yaml`; never claim it ran when it did not. Preserve original files, logs, and the last valid partial output. Record the failed operation, observed error, impact, fallback attempted, and the smallest next action needed.
+
+## Dependencies and repeatability
+
+The audit uses only Python 3 standard-library modules and works offline. Treat source locators as data: config keys, file/line ranges, log run IDs, table cells, and code symbols are preferable to filenames alone. Re-running on unchanged materials must preserve source IDs and parameter precedence; do not convert an unresolved conflict into a reported value merely to pass validation.
 
 ## Minimal example
 
