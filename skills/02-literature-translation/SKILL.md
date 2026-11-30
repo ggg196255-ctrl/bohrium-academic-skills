@@ -23,10 +23,18 @@ Use this skill for the hidden scientific cases described by `/input/case.json`. 
 
 1. Parse the task request, `output_contract`, material paths, required format, audience, and success criteria. Do not infer requirements from a misleading domain label.
 2. Initialize `result.json`, then create a compact source inventory in `/app/work/source_inventory.json` with file identity, type, size, and intended use.
-3. Read [references/playbook.md](references/playbook.md) and select only the modes required by the case.
+3. Read [references/playbook.md](references/playbook.md) and instantiate [references/schema.md](references/schema.md). Select only the modes required by the case, but preserve a one-to-one scope manifest and glossary decisions.
 4. Produce the target artifact while maintaining an evidence/change ledger. Separate source statements, transformations, and model inference.
 5. Perform the playbook's deterministic checks. Re-open generated files rather than trusting the generation step.
 6. Fill all contract fields, set status honestly (`success`, `partial`, `unable`, or `refused`), list sources and uncertainties, and validate.
+
+## Required executable pass
+
+Store every in-scope source/target pair in `/app/work/segments.jsonl` and the locked glossary in `/app/work/glossary.tsv`. Run before and after final formatting:
+
+`python /skills/weekly-skill/scripts/translation_qa.py --segments /app/work/segments.jsonl --glossary /app/work/glossary.tsv --out /app/output/translation_qa.json`
+
+Fix duplicate/missing segment IDs, missing source or target text, number mismatches, citation/figure/table reference mismatches, and glossary conflicts. Review locator, unusual-length, negation, modality, scope, formula, and ambiguous-pronoun issues manually against the source. Do not make the report green by dropping a hard segment; mark it `partial` with its locator and an explicit author-review note.
 
 ## Output discipline
 
@@ -37,3 +45,5 @@ Use filenames requested by the case. When none are specified, use the defaults i
 ## Failure handling
 
 If a required tool or input is absent, try an available equivalent declared in `resources.yaml`; never claim it ran when it did not. Preserve original files, logs, and the last valid partial output. Record the failed operation, observed error, impact, fallback attempted, and the smallest next action needed.
+
+The checker uses only Python 3 standard-library modules and works offline. Input and output files are UTF-8; glossary TSV may include a UTF-8 BOM. Stable segment IDs derive from source order and locator, so an unchanged source retains its IDs across repeat runs. A glossary revision must be versioned and rechecked across all affected segments.

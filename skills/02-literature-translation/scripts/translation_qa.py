@@ -23,6 +23,11 @@ def glossary(path: Path|None):
 def main():
     p=argparse.ArgumentParser();p.add_argument("--segments",type=Path,required=True);p.add_argument("--glossary",type=Path);p.add_argument("--out",type=Path,default=Path("/app/output/translation_qa.json"));a=p.parse_args()
     rows=load_rows(a.segments); terms=glossary(a.glossary); errors=[]; warnings=[]; ids=set(); checks=[]
+    term_targets={}
+    for source_term,target_term in terms:
+        key=source_term.casefold();term_targets.setdefault(key,set()).add(target_term.casefold())
+    for source_term,targets in term_targets.items():
+        if len(targets)>1: errors.append(f"glossary conflict for {source_term!r}: {sorted(targets)}")
     for i,row in enumerate(rows):
         owner=f"segments[{i}]"
         if not isinstance(row,dict): errors.append(f"{owner}: not an object"); continue
@@ -31,6 +36,9 @@ def main():
         elif sid in ids: errors.append(f"{owner}: duplicate id {sid}")
         ids.add(sid)
         if not src or not tgt: errors.append(f"{owner}: source/target must be non-empty"); continue
+        if not row.get("source_id") or not row.get("locator"): warnings.append(f"{sid}: source_id/locator absent")
+        if row.get("status") not in {"translated","partial","blocked"}: warnings.append(f"{sid}: status absent or invalid")
+        if row.get("status") in {"partial","blocked"} and not row.get("review_notes"): errors.append(f"{sid}: partial/blocked segment requires review_notes")
         src_nums,tgt_nums=NUM.findall(src),NUM.findall(tgt); src_cites,tgt_cites=CITE.findall(src),CITE.findall(tgt)
         if src_nums!=tgt_nums: errors.append(f"{sid}: numeric invariant mismatch {src_nums} != {tgt_nums}")
         if [x.lower() for x in src_cites]!=[x.lower() for x in tgt_cites]: errors.append(f"{sid}: citation/figure/table invariant mismatch")
