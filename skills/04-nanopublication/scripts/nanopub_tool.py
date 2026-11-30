@@ -19,7 +19,10 @@ def main():
         if not isinstance(assertion,dict): errors.append(f"{owner}: assertion must be an object");continue
         for k in ("subject","predicate","object"):
             if assertion.get(k) in (None,""): errors.append(f"{owner}: assertion.{k} missing")
-        key=canonical(assertion); np=dict(np); np.setdefault("id","np-"+hashlib.sha256(key.encode()).hexdigest()[:16])
+        prov=np.get("provenance")
+        key=canonical(assertion)
+        identity=canonical({"assertion":assertion,"source_id":prov.get("source_id") if isinstance(prov,dict) else None,"source_locator":prov.get("source_locator") if isinstance(prov,dict) else None})
+        np=dict(np); np.setdefault("id","np-"+hashlib.sha256(identity.encode()).hexdigest()[:16])
         if np["id"] in seen_ids: errors.append(f"{owner}: duplicate id {np['id']}")
         seen_ids.add(np["id"])
         if key in seen_assertions: warnings.append(f"{owner}: duplicate assertion of {seen_assertions[key]}")
@@ -30,8 +33,11 @@ def main():
             for j,e in enumerate(ev):
                 if not isinstance(e,dict) or not e.get("locator") or not e.get("excerpt_or_value"): errors.append(f"{owner}.evidence[{j}]: locator and excerpt_or_value required")
                 if isinstance(e,dict) and e.get("evidence_type") not in {"direct","indirect","conflicting"}: errors.append(f"{owner}.evidence[{j}]: invalid evidence_type")
-        prov=np.get("provenance")
+                if isinstance(e,dict) and not e.get("source_id"): warnings.append(f"{owner}.evidence[{j}]: source_id absent")
+                if isinstance(e,dict) and not e.get("supports"): warnings.append(f"{owner}.evidence[{j}]: supports absent")
+                if isinstance(e,dict) and not isinstance(e.get("confidence"),(int,float)): warnings.append(f"{owner}.evidence[{j}]: numeric confidence absent")
         if not isinstance(prov,dict) or not prov.get("source_id") or not prov.get("source_locator"): errors.append(f"{owner}: provenance source_id/source_locator required")
+        if not assertion.get("qualifiers"): warnings.append(f"{owner}: assertion qualifiers absent; verify conditions, scope, comparator, and uncertainty")
         pub=np.get("publication_info")
         if not isinstance(pub,dict) or not pub.get("created_at") or not pub.get("created_by"): errors.append(f"{owner}: publication_info created_at/created_by required")
         normalized.append(np)
