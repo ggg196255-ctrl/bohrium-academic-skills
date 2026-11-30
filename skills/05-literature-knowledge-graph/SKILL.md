@@ -23,7 +23,7 @@ Use this skill for the hidden scientific cases described by `/input/case.json`. 
 
 1. Parse the task request, `output_contract`, material paths, required format, audience, and success criteria. Do not infer requirements from a misleading domain label.
 2. Initialize `result.json`, then create a compact source inventory in `/app/work/source_inventory.json` with file identity, type, size, and intended use.
-3. Read [references/playbook.md](references/playbook.md) and select only the modes required by the case.
+3. Read [references/playbook.md](references/playbook.md) and instantiate [references/schema.md](references/schema.md). Select only the ontology needed by the case, while preserving source separation and entity-resolution decisions.
 4. Produce the target artifact while maintaining an evidence/change ledger. Separate source statements, transformations, and model inference.
 5. Perform the playbook's deterministic checks. Re-open generated files rather than trusting the generation step.
 6. Fill all contract fields, set status honestly (`success`, `partial`, `unable`, or `refused`), list sources and uncertainties, and validate.
@@ -34,7 +34,7 @@ Maintain one graph JSON object containing `entities`, `relations`, and `queries`
 
 `python /skills/weekly-skill/scripts/graph_tool.py --graph /app/work/graph.json --out /app/output/graph_qa.json`
 
-Resolve all dangling IDs, duplicate IDs, invalid evidence strengths, and missing locators. Review alias collisions and self-loops. Demonstrate at least three real queries and return evidence-qualified subgraphs; a graph visualization alone is not a valid result.
+Resolve all dangling IDs, duplicate IDs, invalid evidence strengths, and missing locators. Review every provenance warning, alias collision, self-loop, and cross-source merge. When paragraph identifiers are supplied, every substantive node and edge evidence item must retain `source_id`, `paragraph_id`, and a short excerpt. Demonstrate at least three real queries and return evidence-qualified subgraphs; a graph visualization alone is not a valid result.
 
 ## Output discipline
 
@@ -45,6 +45,10 @@ Use filenames requested by the case. When none are specified, use the defaults i
 ## Failure handling
 
 If a required tool or input is absent, try an available equivalent declared in `resources.yaml`; never claim it ran when it did not. Preserve original files, logs, and the last valid partial output. Record the failed operation, observed error, impact, fallback attempted, and the smallest next action needed.
+
+## Dependencies and maintenance
+
+The graph validator and its regression test use only Python 3 standard-library modules and work offline. Stable IDs belong to scientific objects within a source-aware namespace, not to their display labels. On an incremental run, preserve unchanged IDs and write explicit `add`, `merge`, `keep_separate`, and `conflict` decisions; never merge physical samples, model instances, datasets, conditions, or numeric results merely because two papers use the same general term.
 
 ## Minimal example
 
