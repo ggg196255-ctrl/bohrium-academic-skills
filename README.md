@@ -27,6 +27,23 @@ Ten reusable, evidence-oriented Agent Skills for the first period of the Bohrium
 
 Each directory is a standalone Skill with a `SKILL.md`, task-specific playbook, deterministic helper scripts, and a direct `GITHUB_URL.txt` used by the competition submission.
 
+## Deterministic validation map
+
+| Skill | Main executable check |
+|---|---|
+| 01 | PDF probe plus page/element/evidence/coverage audit |
+| 02 | Segment coverage, protected-number/reference, and glossary audit |
+| 03 | Structured-note schema and source-block evidence-link audit |
+| 04 | Atomic assertion, provenance, and publication-info normalization |
+| 05 | Graph referential-integrity, provenance, resolution, and query audit |
+| 06 | Protected fact, unit, terminology, and change-ledger audit |
+| 07 | Format-independent claim/citation map plus BibTeX key audit |
+| 08 | Prior-work, claim, gap, contribution, and draft-risk audit |
+| 09 | Methods evidence, parameter, split, procedure, and reproducibility audit |
+| 10 | Safe project copy, bounded TeX/bibliography build, log audit, and editable handoff |
+
+The scripts are deliberately local and deterministic. They catch schema, referential-integrity, provenance, and preservation failures; they do not replace source reading or claim-level scientific review. Each Skill explains which findings are hard failures and which remain review warnings.
+
 ## Scope
 
 The examples are illustrative and synthetic. This repository does not contain official test inputs, benchmark whiteboards, hidden answers, tokens, account information, local paths, or private evaluation logs.
