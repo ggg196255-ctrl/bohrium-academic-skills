@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit evidence, argumentative closure, and prose coverage for scholarly introductions."""
+"""Audit evidence, argumentative closure, and draft coverage without over-constraining prose."""
 from __future__ import annotations
 
 import argparse
@@ -9,180 +9,154 @@ from pathlib import Path
 
 GENERIC = ["has attracted widespread attention", "is of great significance", "in recent years",
            "近年来受到广泛关注", "具有重要意义"]
-HIGH_RISK = [r"\b(first|novel|unprecedented|state[- ]of[- ]the[- ]art|outperform(?:s|ed)?)\b",
-             r"首次|首创|前所未有|最先进|显著优于|全面优于"]
-EVIDENCE_TYPES = {"quotation", "table", "figure", "metadata", "calculation", "inference"}
+HIGH_RISK = re.compile(r"\b(first|novel|unprecedented|state[- ]of[- ]the[- ]art|outperform(?:s|ed)?)\b|首次|首创|前所未有|最先进|显著优于|全面优于", re.I)
 
 
-def normalized(text):
-    return re.sub(r"\s+", " ", str(text)).strip().casefold()
+def norm(value):
+    return re.sub(r"\s+", " ", str(value)).strip().casefold()
 
 
-def evidence_errors(items, owner, expected_support, manuscript=False):
-    errors = []
+def evidence_errors(items, owner):
     if not isinstance(items, list) or not items:
         return [f"{owner}: evidence required"]
-    for i, item in enumerate(items):
-        here = f"{owner}[{i}]"
+    errors = []
+    for index, item in enumerate(items):
+        here = f"{owner}[{index}]"
         if not isinstance(item, dict):
             errors.append(f"{here}: not an object")
             continue
-        required = ["source_id", "locator", "excerpt_or_value", "supports", "evidence_type", "confidence"]
-        if manuscript:
-            required.append("manuscript_section")
-        for field in required:
+        for field in ("source_id", "locator", "excerpt_or_value"):
             if item.get(field) in (None, ""):
                 errors.append(f"{here}: {field} required")
-        if item.get("supports") != expected_support:
-            errors.append(f"{here}: supports must equal {expected_support}")
-        if item.get("evidence_type") not in EVIDENCE_TYPES:
-            errors.append(f"{here}: evidence_type invalid")
-        confidence = item.get("confidence")
-        if not isinstance(confidence, (int, float)) or isinstance(confidence, bool) or not 0 <= confidence <= 1:
-            errors.append(f"{here}: confidence must be a number in [0,1]")
     return errors
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--matrix", type=Path, required=True)
-    parser.add_argument("--draft", type=Path, required=True)
+    parser.add_argument("--draft", type=Path)
     parser.add_argument("--out", type=Path, default=Path("/app/output/argument_audit.json"))
     args = parser.parse_args()
     data = json.loads(args.matrix.read_text(encoding="utf-8"))
-    draft_raw = args.draft.read_text(encoding="utf-8")
-    draft = normalized(draft_raw)
     errors, warnings = [], []
     if not isinstance(data, dict):
-        raise SystemExit("argument matrix root must be an object")
+        raise SystemExit("matrix root must be an object")
     works, claims = data.get("works", []), data.get("claims", [])
     gaps, contributions = data.get("gaps", []), data.get("contributions", [])
-    for field, value in (("works", works), ("claims", claims), ("gaps", gaps), ("contributions", contributions)):
+    for name, value in (("works", works), ("claims", claims), ("gaps", gaps), ("contributions", contributions)):
         if not isinstance(value, list):
-            errors.append(f"{field}: list required")
+            errors.append(f"{name}: list required")
     works = works if isinstance(works, list) else []
     claims = claims if isinstance(claims, list) else []
     gaps = gaps if isinstance(gaps, list) else []
     contributions = contributions if isinstance(contributions, list) else []
 
     work_ids, citation_keys, axes = set(), set(), {}
-    for i, work in enumerate(works):
-        owner = f"works[{i}]"
+    for index, work in enumerate(works):
+        owner = f"works[{index}]"
         if not isinstance(work, dict):
             errors.append(f"{owner}: not an object")
             continue
         work_id, citation_key = work.get("id"), work.get("citation_key")
-        if not work_id or not citation_key or not work.get("method") or not work.get("limitation"):
-            errors.append(f"{owner}: id/citation_key/method/limitation required")
+        if not work_id or not citation_key or not work.get("locator") or not work.get("method") or not work.get("limitation"):
+            errors.append(f"{owner}: id/citation_key/locator/method/limitation required")
+            continue
         if work_id in work_ids:
-            errors.append(f"{owner}: duplicate work id {work_id}")
+            errors.append(f"{owner}: duplicate id {work_id}")
         if citation_key in citation_keys:
             errors.append(f"{owner}: duplicate citation_key {citation_key}")
         work_ids.add(work_id)
         citation_keys.add(citation_key)
-        comparison_axes = work.get("comparison_axes")
-        if not isinstance(comparison_axes, list) or not comparison_axes:
-            errors.append(f"{owner}: comparison_axes non-empty list required")
-        else:
-            for axis in comparison_axes:
-                axes.setdefault(axis, set()).add(work_id)
-        errors += evidence_errors(work.get("evidence"), f"{owner}.evidence", work_id)
-        citation_token = work.get("draft_citation")
-        if not citation_token:
-            errors.append(f"{owner}: draft_citation required")
-        elif normalized(citation_token) not in draft:
-            errors.append(f"{owner}: draft_citation not found in draft")
-    if works and not any(len(group) >= 2 for group in axes.values()):
-        errors.append("works: no comparison axis shared by at least two works")
+        errors += evidence_errors(work.get("evidence"), f"{owner}.evidence")
+        comparison_axes = work.get("comparison_axes", [])
+        if not comparison_axes:
+            warnings.append(f"{owner}: comparison_axes absent")
+        for axis in comparison_axes if isinstance(comparison_axes, list) else []:
+            axes.setdefault(str(axis), set()).add(work_id)
+    if len(works) >= 2 and not any(len(group) >= 2 for group in axes.values()):
+        warnings.append("no comparison axis currently groups at least two works")
 
     claim_ids = set()
-    for i, claim in enumerate(claims):
-        owner = f"claims[{i}]"
-        if not isinstance(claim, dict):
-            errors.append(f"{owner}: not an object")
-            continue
-        claim_id, sources = claim.get("id"), claim.get("source_work_ids")
-        if not claim_id or not claim.get("text") or not isinstance(sources, list) or not sources:
+    for index, claim in enumerate(claims):
+        owner = f"claims[{index}]"
+        if not isinstance(claim, dict) or not claim.get("id") or not claim.get("text") or not claim.get("source_work_ids"):
             errors.append(f"{owner}: id/text/source_work_ids required")
             continue
+        claim_id = claim["id"]
         if claim_id in claim_ids:
             errors.append(f"{owner}: duplicate id {claim_id}")
         claim_ids.add(claim_id)
-        unknown = set(sources) - work_ids
+        unknown = set(claim["source_work_ids"]) - work_ids
         if unknown:
             errors.append(f"{owner}: unknown work ids {sorted(unknown)}")
-        errors += evidence_errors(claim.get("evidence"), f"{owner}.evidence", claim_id)
-        anchor = claim.get("draft_anchor")
-        if not anchor or normalized(anchor) not in draft:
-            errors.append(f"{owner}: draft_anchor missing from draft")
+        errors += evidence_errors(claim.get("evidence"), f"{owner}.evidence")
 
     gap_ids = set()
-    for i, gap in enumerate(gaps):
-        owner = f"gaps[{i}]"
-        if not isinstance(gap, dict):
-            errors.append(f"{owner}: not an object")
-            continue
-        gap_id, derived = gap.get("id"), gap.get("derived_from_claim_ids")
-        if not gap_id or not gap.get("text") or not gap.get("scope") or not isinstance(derived, list) or not derived:
+    for index, gap in enumerate(gaps):
+        owner = f"gaps[{index}]"
+        if not isinstance(gap, dict) or not gap.get("id") or not gap.get("text") or not gap.get("scope") or not gap.get("derived_from_claim_ids"):
             errors.append(f"{owner}: id/text/scope/derived_from_claim_ids required")
             continue
+        gap_id = gap["id"]
         if gap_id in gap_ids:
             errors.append(f"{owner}: duplicate id {gap_id}")
         gap_ids.add(gap_id)
-        unknown = set(derived) - claim_ids
+        unknown = set(gap["derived_from_claim_ids"]) - claim_ids
         if unknown:
             errors.append(f"{owner}: unknown supporting claims {sorted(unknown)}")
         if not gap.get("derivation"):
-            errors.append(f"{owner}: explicit derivation required")
-        anchor = gap.get("draft_anchor")
-        if not anchor or normalized(anchor) not in draft:
-            errors.append(f"{owner}: draft_anchor missing from draft")
+            warnings.append(f"{owner}: explicit derivation is absent")
 
     contribution_ids, covered_gaps = set(), set()
-    for i, contribution in enumerate(contributions):
-        owner = f"contributions[{i}]"
-        if not isinstance(contribution, dict):
-            errors.append(f"{owner}: not an object")
+    for index, contribution in enumerate(contributions):
+        owner = f"contributions[{index}]"
+        if not isinstance(contribution, dict) or not contribution.get("id") or not contribution.get("text"):
+            errors.append(f"{owner}: id/text required")
             continue
-        contribution_id, mapped_gaps = contribution.get("id"), contribution.get("gap_ids")
-        if not contribution_id or not contribution.get("text") or not isinstance(mapped_gaps, list) or not mapped_gaps:
-            errors.append(f"{owner}: id/text/gap_ids required")
-            continue
+        contribution_id = contribution["id"]
         if contribution_id in contribution_ids:
             errors.append(f"{owner}: duplicate id {contribution_id}")
         contribution_ids.add(contribution_id)
-        unknown = set(mapped_gaps) - gap_ids
+        errors += evidence_errors(contribution.get("manuscript_evidence"), f"{owner}.manuscript_evidence")
+        mapped = contribution.get("gap_ids", [])
+        if not mapped:
+            warnings.append(f"{owner}: gap_ids absent")
+        unknown = set(mapped) - gap_ids
         if unknown:
             errors.append(f"{owner}: unknown gap ids {sorted(unknown)}")
-        covered_gaps.update(mapped_gaps)
-        errors += evidence_errors(contribution.get("manuscript_evidence"), f"{owner}.manuscript_evidence", contribution_id, manuscript=True)
-        anchor = contribution.get("draft_anchor")
-        if not anchor or normalized(anchor) not in draft:
-            errors.append(f"{owner}: draft_anchor missing from draft")
+        covered_gaps.update(mapped)
     for gap_id in gap_ids - covered_gaps:
-        errors.append(f"gaps: {gap_id} is not addressed by any contribution")
+        warnings.append(f"gap {gap_id} is not mapped to a contribution")
 
-    for phrase in GENERIC:
-        if normalized(phrase) in draft:
-            warnings.append(f"generic framing phrase requires concrete replacement: {phrase}")
-    reviews = data.get("risk_reviews", [])
-    reviewed_phrases = {normalized(x.get("phrase")) for x in reviews if isinstance(x, dict) and x.get("decision") and x.get("evidence_ids")}
-    for pattern in HIGH_RISK:
-        for match in re.finditer(pattern, draft_raw, flags=re.IGNORECASE):
-            phrase = normalized(match.group(0))
-            if phrase not in reviewed_phrases:
-                errors.append(f"high-risk wording lacks risk_review: {match.group(0)}")
+    if args.draft:
+        draft = args.draft.read_text(encoding="utf-8")
+        folded = norm(draft)
+        for phrase in GENERIC:
+            if norm(phrase) in folded:
+                warnings.append(f"generic framing requires concrete replacement: {phrase}")
+        for match in HIGH_RISK.finditer(draft):
+            warnings.append(f"high-risk wording requires evidence review: {match.group(0)}")
+        for citation_key in citation_keys:
+            if norm(citation_key) not in folded:
+                warnings.append(f"citation key not found in draft: {citation_key}")
+        for collection_name, collection in (("claims", claims), ("gaps", gaps), ("contributions", contributions)):
+            for index, item in enumerate(collection):
+                if isinstance(item, dict) and item.get("draft_anchor") and norm(item["draft_anchor"]) not in folded:
+                    warnings.append(f"{collection_name}[{index}]: draft_anchor not found")
+
     if len(works) < 2:
-        warnings.append("related-work comparison contains fewer than two works")
+        warnings.append("fewer than two works are available for comparison")
     if not gaps:
         errors.append("no evidence-derived research gap")
     if not contributions:
-        errors.append("no grounded contributions")
-    report = {"valid": not errors, "counts": {"works": len(works), "claims": len(claims), "gaps": len(gaps), "contributions": len(contributions)},
-              "comparison_axes": {str(k): sorted(v) for k, v in axes.items()}, "errors": errors, "warnings": warnings}
+        errors.append("no manuscript-grounded contribution")
+    report = {"valid": not errors,
+              "counts": {"works": len(works), "claims": len(claims), "gaps": len(gaps), "contributions": len(contributions)},
+              "comparison_axes": {key: sorted(value) for key, value in axes.items()},
+              "errors": errors, "warnings": warnings}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"valid": not errors, "report": str(args.out)}, ensure_ascii=False))
+    print(json.dumps({"valid": not errors, "report": str(args.out), "errors": len(errors), "warnings": len(warnings)}, ensure_ascii=False))
     raise SystemExit(0 if not errors else 2)
 
 
