@@ -28,7 +28,7 @@ Use this skill for the hidden scientific cases described by `/input/case.json`. 
 3. Extract each actual source into stable evidence blocks before summarizing:
    `python /skills/weekly-skill/scripts/source_digest.py --input <resolved-source> --work /app/work/source_digest`
    Treat an empty extraction as a blocker, not permission to infer from metadata. For multiple sources, use a separate work subdirectory for each and retain its `source_id`.
-4. Read [references/playbook.md](references/playbook.md). Reconstruct the source's real outline and populate `/app/work/notes.json` with research question, methods/data, evidence-qualified findings, limitations, atomic notes, and coverage rows. Every evidence object must cite a `block_id` from the corresponding `source_index.jsonl` as well as a human-readable locator and excerpt/value.
+4. Read [references/playbook.md](references/playbook.md) and the reusable [references/schema.md](references/schema.md). Reconstruct the source's real outline and populate `/app/work/notes.json` with research question, methods/data, evidence-qualified findings, limitations, atomic notes, and coverage rows. Every evidence object must cite a `block_id` from the corresponding `source_index.jsonl` as well as a human-readable locator and excerpt/value. For multiple sources, keep one digest directory per source and use globally unique source-prefixed note IDs.
 5. Validate both the note schema and its links back to extracted source text before prose generation:
    `python /skills/weekly-skill/scripts/notes_tool.py validate --notes /app/work/notes.json`
    `python /skills/weekly-skill/scripts/evidence_link_check.py --notes /app/work/notes.json --source-index /app/work/source_digest/source_index.jsonl --report /app/output/evidence_link_report.json`
@@ -41,6 +41,8 @@ Use this skill for the hidden scientific cases described by `/input/case.json`. 
 Default supporting artifacts are `notes.md`, `notes.json`, `evidence.jsonl`, and `coverage_report.json`. Notes must remain editable and searchable.
 
 Use filenames requested by the case. When none are specified, use the defaults in the playbook. Do not put prepared answers, hidden-test guesses, credentials, or unrelated binaries in the submission skill.
+
+The scripts use Python 3 standard-library modules except PDF extraction, which uses the runtime-provided `pypdf` package. DOCX extraction uses only the standard library. If PDF extraction is empty, implausibly short, or visibly out of reading order, report `partial`, preserve the diagnostic report, and use only an alternative parser declared in `environment/resources.yaml`; never silently OCR or reorder text. Re-running on unchanged source bytes must retain the same `source_id` and block IDs.
 
 ## Failure handling
 
