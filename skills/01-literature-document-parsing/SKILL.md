@@ -25,9 +25,11 @@ Use this skill for the hidden scientific cases described by `/input/case.json`. 
 2. Initialize `result.json`. In the first two minutes, run the deterministic probe on the PDF:
    `python /skills/weekly-skill/scripts/pdf_probe.py --input <PDF> --work /app/work/pdf_probe`
    This creates page text, bounding-box extraction when available, rendered pages, OCR fallbacks, and a machine-readable probe report. If a declared tool uses a nonstandard path, read `environment/resources.yaml` and pass the executable through the corresponding option.
-3. Read [references/playbook.md](references/playbook.md). Use `probe_report.json` to choose born-digital, OCR, or mixed page handling; never apply one extraction path blindly to the whole document.
+3. Read [references/playbook.md](references/playbook.md) and [references/schema.md](references/schema.md). Use `probe_report.json` to choose born-digital, OCR, or mixed page handling; never apply one extraction path blindly to the whole document.
 4. Reconstruct the requested structures and answer the case. Maintain stable page/block/table/figure/equation IDs and an evidence ledger; separate direct source content, normalization, calculation, and inference.
-5. Visually compare every cited page and every low-confidence/OCR/table/formula page against its render. Run the playbook's coverage and integrity checks, then re-open every generated JSON/Markdown file.
+5. Visually compare every cited page and every low-confidence/OCR/table/formula page against its render. Build `structure.json`, `evidence.jsonl`, and `coverage_report.json`, then run:
+   `python /skills/weekly-skill/scripts/parse_audit.py --pages /app/work/pdf_probe/pages.jsonl --structure /app/output/structure.json --evidence /app/output/evidence.jsonl --coverage /app/output/coverage_report.json --report /app/output/parse_audit.json`
+   Fix every dangling locator, missing/risky page verification note, invalid stable ID, unsupported direct excerpt, and incomplete coverage row before success. Re-open every generated JSON/Markdown file.
 6. Fill all original contract fields, set status honestly (`success`, `partial`, `unable`, or `refused`), list sources and uncertainties, and run `result_guard.py validate`.
 
 ## Output discipline
@@ -35,6 +37,8 @@ Use this skill for the hidden scientific cases described by `/input/case.json`. 
 Default supporting artifacts are `document.md`, `structure.json`, `evidence.jsonl`, and `qa_report.json`. Preserve the original PDF; rendered pages are runtime evidence, not submission resources.
 
 Use filenames requested by the case. When none are specified, use the defaults in the playbook. Do not put prepared answers, hidden-test guesses, credentials, or unrelated binaries in the submission skill.
+
+The probe and audit use Python 3 plus only tools declared by `environment/resources.yaml` (typically Poppler, Tesseract, or runtime `pypdf`). They work offline. Record the actual tool path and exit code in the probe report. Re-running against identical PDF bytes and settings should preserve stable element IDs; never rename unchanged blocks merely because extraction is repeated.
 
 ## Failure handling
 
