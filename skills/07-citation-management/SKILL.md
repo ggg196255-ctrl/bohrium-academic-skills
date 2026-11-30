@@ -23,18 +23,22 @@ Use this skill for the hidden scientific cases described by `/input/case.json`. 
 
 1. Parse the task request, `output_contract`, material paths, required format, audience, and success criteria. Do not infer requirements from a misleading domain label.
 2. Initialize `result.json`, then create a compact source inventory in `/app/work/source_inventory.json` with file identity, type, size, and intended use.
-3. Read [references/playbook.md](references/playbook.md) and select only the modes required by the case.
+3. Read [references/playbook.md](references/playbook.md) and instantiate [references/templates.md](references/templates.md). Select only the modes required by the case, but keep a complete bidirectional citation map for every format.
 4. Produce the target artifact while maintaining an evidence/change ledger. Separate source statements, transformations, and model inference.
 5. Perform the playbook's deterministic checks. Re-open generated files rather than trusting the generation step.
 6. Fill all contract fields, set status honestly (`success`, `partial`, `unable`, or `refused`), list sources and uncertainties, and validate.
 
 ## Required executable pass
 
-For LaTeX/BibTeX inputs, run the bidirectional audit before and after edits:
+For every input format, build `/app/work/citation_map.json` and run the format-independent audit before and after edits:
+
+`python /skills/weekly-skill/scripts/citation_map_audit.py --map /app/work/citation_map.json --out /app/output/citation_map_audit.json`
+
+For LaTeX/BibTeX inputs, additionally run the native-key audit:
 
 `python /skills/weekly-skill/scripts/citation_audit.py --manuscript /app/work/main.tex --bib /app/work/references.bib --out /app/output/citation_audit.json`
 
-Resolve every cited-but-missing key. Review uncited entries, same-DOI/title duplicates, and missing metadata; document intentional exceptions. For Word/RIS/EndNote/CNKI inputs, apply the same bidirectional invariants with the available format parser rather than pretending the BibTeX checker covered them. Verify claim support separately against supplied or authoritative sources.
+Resolve every cited-but-missing key. Review uncited entries, same-DOI/title duplicates, and missing metadata; document intentional exceptions. For Word/RIS/EndNote/CNKI inputs, apply the same bidirectional invariants with the available format parser and the normalized map rather than pretending the BibTeX checker covered them. Verify claim support separately against supplied or authoritative sources.
 
 ## Output discipline
 
@@ -45,6 +49,10 @@ Use filenames requested by the case. When none are specified, use the defaults i
 ## Failure handling
 
 If a required tool or input is absent, try an available equivalent declared in `resources.yaml`; never claim it ran when it did not. Preserve original files, logs, and the last valid partial output. Record the failed operation, observed error, impact, fallback attempted, and the smallest next action needed.
+
+## Dependencies and maintenance
+
+Both audit scripts use only Python 3 standard-library modules and work offline. External DOI or database lookup is optional and must be recorded as `verified`, `failed`, or `not_checked` with the queried identifier and observed response; absence of network access is not permission to invent metadata. Re-running on unchanged inputs must preserve record IDs and merge decisions.
 
 ## Minimal example
 
